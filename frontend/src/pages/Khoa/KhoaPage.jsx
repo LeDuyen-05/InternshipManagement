@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import StudentCatalogPanel from '../../components/khoa/StudentCatalogPanel'
 import apiClient from '../../services/api'
 import Layout from '../../components/Layout'
-import { xuatMultiSheetHuitExcel } from '../../utils/exportHuitExcel'
+import { addHuitHeader, loadHuitLogo, xuatMultiSheetHuitExcel } from '../../utils/exportHuitExcel'
+import { timDongTieuDeCot } from '../../utils/excelImport'
 import { loadOverviewWorkbook } from '../../utils/overviewExcel'
 import { useDotThucTap } from '../../contexts/DotThucTapContext'
 import { useRoundLock } from '../../hooks/useRoundLock'
@@ -192,11 +193,15 @@ export default function KhoaPage({ initialTab = 'overview' }) {
                 ? 'Tổng quan điều hành thực tập tốt nghiệp'
                 : tab === 'dot'
                 ? 'Cấu hình đợt thực tập'
+                : tab === 'gv'
+                ? 'Danh mục giảng viên hướng dẫn'
                 : tabs.find((x) => x[0] === tab)?.[1]}
             </h1>
             <p className="text-xs text-slate-500 font-medium">
               {tab === 'dot'
                 ? 'Quản lý danh mục các đợt thực tập tốt nghiệp, niên khóa và khung thời gian thực tập của Khoa.'
+                : tab === 'gv'
+                ? 'Quản lý hồ sơ giảng viên, chuyên môn và chỉ tiêu hướng dẫn thực tập của Khoa.'
                 : overview?.activeRound
                 ? [overview.activeRound.tenDot, overview.activeRound.namHoc].filter(Boolean).join(' · ')
                 : selectedDot?.tenDot || 'Theo dõi sinh viên, doanh nghiệp và đợt thực tập.'}
@@ -410,7 +415,7 @@ export default function KhoaPage({ initialTab = 'overview' }) {
         {/* Nội dung các Tab danh mục khác (SV, GV, Công ty, Đợt) */}
         {tab !== 'overview' && (
           <div className="space-y-6">
-            {initialTab !== 'dot' && (
+            {initialTab !== 'dot' && initialTab !== 'gv' && (
               <div className="flex items-center gap-1.5 p-1.5 bg-slate-100 rounded-2xl w-fit">
                 {tabs
                   .slice(1)
@@ -468,6 +473,82 @@ export default function KhoaPage({ initialTab = 'overview' }) {
   )
 }
 
+const CATALOG_EXCEL_CONFIG = {
+  sv: {
+    fileName: 'Mau_DanhMuc_SinhVien.xlsx',
+    exportName: 'DanhSach_SinhVien.xlsx',
+    sheetName: 'DanhMucSinhVien',
+    title: 'Biểu mẫu nhập danh mục sinh viên',
+    exportTitle: 'Danh sách danh mục sinh viên',
+    info: 'Điền từ dòng sau tiêu đề cột; giữ nguyên tên các cột. MSSV nhập dạng văn bản, GPA thang 0–4 (dùng dấu chấm).',
+    headers: ['MSSV', 'Họ và tên', 'Lớp', 'Khóa học', 'GPA', 'Chuyên ngành'],
+    csvHeader: 'maSV,hoTen,lop,khoaHoc,gpa,chuyenNganh,kyNang,congNghe,duAnDaThucHien',
+    widths: [16, 26, 15, 13, 10, 26],
+    matchers: [(t) => t.includes('mssv') || t.includes('mã sv') || t === 'masv', (t) => t.includes('họ') || t === 'hoten'],
+    samples: [
+      ['2001215001', 'Nguyễn Văn A', '12DHTH01', '2022', 3.35, 'Công nghệ thông tin'],
+      ['2001215002', 'Trần Thị B', '12DHTH02', '2022', 3.10, 'Khoa học dữ liệu'],
+    ],
+  },
+  gv: {
+    fileName: 'Mau_DanhMuc_GiangVien.xlsx',
+    exportName: 'DanhSach_GiangVien.xlsx',
+    sheetName: 'DanhMucGiangVien',
+    title: 'Biểu mẫu nhập danh mục giảng viên',
+    exportTitle: 'Danh sách giảng viên hướng dẫn',
+    info: 'Điền từ dòng sau tiêu đề cột; giữ nguyên tên các cột. Chỉ tiêu hướng dẫn nhập số nguyên dương.',
+    headers: ['Mã GV', 'Họ và tên', 'Chuyên môn', 'Chỉ tiêu HD'],
+    csvHeader: 'maGV,hoTen,chuyenMon,chiTieuHD',
+    widths: [16, 26, 36, 15],
+    matchers: [(t) => t.includes('mã gv') || t === 'magv', (t) => t.includes('họ') || t === 'hoten'],
+    samples: [
+      ['GV020', 'Nguyễn Minh Khôi', 'Công nghệ phần mềm & Kiến trúc hệ thống', 10],
+      ['GV021', 'Lê Thị Thanh Tâm', 'Trí tuệ nhân tạo & Khoa học dữ liệu', 10],
+    ],
+  },
+  ct: {
+    fileName: 'Mau_DanhMuc_DoanhNghiep.xlsx',
+    exportName: 'DanhSach_DoanhNghiep.xlsx',
+    sheetName: 'DanhMucDoanhNghiep',
+    title: 'Biểu mẫu nhập danh mục doanh nghiệp',
+    exportTitle: 'Danh sách doanh nghiệp tiếp nhận',
+    info: 'Điền từ dòng sau tiêu đề cột; giữ nguyên tên các cột. Số lượng nhận nhập số nguyên dương.',
+    headers: ['Mã công ty', 'Tên công ty', 'Vị trí tuyển', 'Thời gian', 'Số lượng nhận', 'Yêu cầu'],
+    csvHeader: 'maCongTy,tenCongTy,viTriTuyen,thoiGian,soLuongNhan,yeuCau',
+    widths: [15, 30, 28, 22, 15, 34],
+    matchers: [(t) => t.includes('mã công ty') || t === 'macongty', (t) => t.includes('tên công ty') || t === 'tencongty'],
+    samples: [
+      ['CT020', 'Công ty TNHH Công nghệ ABC', 'Lập trình viên Web Fullstack', '01/09/2026 - 30/11/2026', 6, 'React, ASP.NET Core, SQL Server, GPA >= 2.8'],
+    ],
+  },
+}
+
+function escapeCsvField(val) {
+  const s = val == null ? '' : String(val).trim()
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+function parseSimpleCsv(text) {
+  const rows = []
+  let row = [], cell = '', inQuotes = false
+  const clean = text.replace(/^\uFEFF/, '')
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i]
+    if (inQuotes) {
+      if (ch === '"' && clean[i + 1] === '"') { cell += '"'; i++ }
+      else if (ch === '"') inQuotes = false
+      else cell += ch
+    } else if (ch === '"') inQuotes = true
+    else if (ch === ',') { row.push(cell); cell = '' }
+    else if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && clean[i + 1] === '\n') i++
+      row.push(cell); rows.push(row); row = []; cell = ''
+    } else cell += ch
+  }
+  if (cell.length || row.length) { row.push(cell); rows.push(row) }
+  return rows.filter((r) => r.some((c) => String(c || '').trim() !== ''))
+}
+
 function CatalogImportPanel({ kind, onImported }) {
   const [file, setFile] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -475,40 +556,83 @@ function CatalogImportPanel({ kind, onImported }) {
   const [errors, setErrors] = useState([])
   const label = { sv: 'sinh viên', gv: 'giảng viên', ct: 'công ty' }[kind]
   const route = { sv: 'sv', gv: 'gv', ct: 'cong-ty' }[kind]
+  const cfg = CATALOG_EXCEL_CONFIG[kind]
+
+  const writeStyledWorkbook = async ({ sheetName, title, info, headers, widths, rows, fileName }) => {
+    const { default: ExcelJS } = await import('exceljs')
+    const workbook = new ExcelJS.Workbook()
+    const sheet = workbook.addWorksheet(sheetName)
+    widths.forEach((width, i) => { sheet.getColumn(i + 1).width = width })
+    const headerRowNumber = addHuitHeader(sheet, {
+      title,
+      infoLines: info ? [info] : [],
+      widths,
+      logo: await loadHuitLogo(),
+    })
+    sheet.getColumn(1).numFmt = '@'
+    const headerRow = sheet.getRow(headerRowNumber)
+    headerRow.values = headers
+    headerRow.height = 24
+    headerRow.eachCell((cell) => {
+      cell.font = { name: 'Times New Roman', size: 10, bold: true, color: { argb: 'FF002060' } }
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDDEBF7' } }
+      cell.alignment = { horizontal: 'center', vertical: 'middle' }
+      cell.border = Object.fromEntries(['top', 'left', 'bottom', 'right'].map((side) => [side, { style: 'thin', color: { argb: 'FF8EA9C1' } }]))
+    })
+    rows.forEach((values, i) => {
+      const row = sheet.getRow(headerRowNumber + 1 + i)
+      row.values = values
+      row.eachCell((cell) => {
+        cell.font = { name: 'Times New Roman', size: 10 }
+        cell.border = Object.fromEntries(['top', 'left', 'bottom', 'right'].map((side) => [side, { style: 'thin', color: { argb: 'FFE2E8F0' } }]))
+      })
+    })
+    const buffer = await workbook.xlsx.writeBuffer()
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = fileName
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  }
 
   const download = async () => {
     try {
-      const response = await apiClient.get(`/khoa/danh-muc/${route}/mau-csv`, {
-        responseType: 'blob',
+      await writeStyledWorkbook({
+        sheetName: cfg.sheetName,
+        title: cfg.title,
+        info: cfg.info,
+        headers: cfg.headers,
+        widths: cfg.widths,
+        rows: cfg.samples,
+        fileName: cfg.fileName,
       })
-      const url = URL.createObjectURL(response.data)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `mau-${route}.csv`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
     } catch (e) {
-      setMessage(e.response?.data?.message || 'Không tải được file mẫu.')
+      setMessage(e?.message || 'Không tạo được file mẫu Excel.')
     }
   }
 
   const exportList = async () => {
     try {
       const response = await apiClient.get(`/khoa/danh-muc/${route}/export-csv`, {
-        responseType: 'blob',
+        responseType: 'text',
       })
-      const url = URL.createObjectURL(response.data)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `danh-sach-${route}.csv`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
+      const parsed = parseSimpleCsv(typeof response.data === 'string' ? response.data : '')
+      const dataRows = parsed.slice(1).map((r) => r.slice(0, cfg.headers.length))
+      await writeStyledWorkbook({
+        sheetName: cfg.sheetName,
+        title: cfg.exportTitle,
+        info: `Tổng số bản ghi: ${dataRows.length}`,
+        headers: cfg.headers,
+        widths: cfg.widths,
+        rows: dataRows,
+        fileName: cfg.exportName,
+      })
     } catch (e) {
-      setMessage(e.response?.data?.message || 'Không xuất được danh sách CSV.')
+      setMessage(e.response?.data?.message || 'Không xuất được danh sách Excel.')
     }
   }
 
@@ -519,9 +643,43 @@ function CatalogImportPanel({ kind, onImported }) {
     setBusy(true)
     setMessage('')
     setErrors([])
-    const body = new FormData()
-    body.append('file', file)
     try {
+      let uploadFile = file
+      const lower = file.name.toLowerCase()
+      if (lower.endsWith('.xls')) {
+        throw new Error('Định dạng Excel cũ (.xls) chưa được hỗ trợ. Vui lòng mở tệp bằng Excel rồi Lưu lại dưới dạng .xlsx hoặc CSV UTF-8.')
+      }
+      if (lower.endsWith('.xlsx')) {
+        const { default: ExcelJS } = await import('exceljs')
+        const workbook = new ExcelJS.Workbook()
+        await workbook.xlsx.load(await file.arrayBuffer())
+        const ws = workbook.worksheets[0]
+        if (!ws) throw new Error('File Excel không có trang tính.')
+        const rawRows = []
+        ws.eachRow((row) => {
+          const vals = []
+          for (let c = 1; c <= Math.max(row.cellCount, cfg.headers.length); c++) {
+            const v = row.getCell(c).value
+            if (v && typeof v === 'object' && v.text) vals.push(String(v.text).trim())
+            else if (v && typeof v === 'object' && v.result !== undefined) vals.push(String(v.result).trim())
+            else vals.push(v == null ? '' : String(v).trim())
+          }
+          if (vals.some(Boolean)) rawRows.push(vals)
+        })
+        const headerIdx = timDongTieuDeCot(rawRows, cfg.matchers)
+        if (headerIdx < 0) throw new Error('Không tìm thấy dòng tiêu đề cột hợp lệ trong file Excel.')
+        const expectedColCount = cfg.csvHeader.split(',').length
+        const dataLines = rawRows.slice(headerIdx + 1)
+          .filter((r) => r.some((c) => c !== ''))
+          .map((r) => {
+            const padded = Array.from({ length: expectedColCount }, (_, idx) => r[idx] ?? '')
+            return padded.map(escapeCsvField).join(',')
+          })
+        const csvContent = '\uFEFF' + [cfg.csvHeader, ...dataLines].join('\r\n') + '\r\n'
+        uploadFile = new File([csvContent], file.name.replace(/\.xlsx?$/i, '.csv'), { type: 'text/csv;charset=utf-8' })
+      }
+      const body = new FormData()
+      body.append('file', uploadFile)
       const { data } = await apiClient.post(`/khoa/danh-muc/${route}/import`, body, {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
@@ -531,7 +689,7 @@ function CatalogImportPanel({ kind, onImported }) {
       onImported()
     } catch (err) {
       const data = err.response?.data
-      setMessage(data?.message || 'File có lỗi, chưa ghi dòng nào.')
+      setMessage(data?.message || err?.message || 'File có lỗi, chưa ghi dòng nào.')
       setErrors(data?.loi || [])
     } finally {
       setBusy(false)
@@ -542,9 +700,9 @@ function CatalogImportPanel({ kind, onImported }) {
     <section className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold text-slate-800">Nhập danh sách {label} bằng CSV</h3>
+          <h3 className="text-sm font-bold text-slate-800">Nhập danh sách {label} bằng Excel / CSV</h3>
           <p className="text-xs text-slate-500">
-            Tải đúng mẫu UTF-8. Tối đa 1.000 dòng và 5 MB; nếu có dòng lỗi, toàn bộ file sẽ không được nhập.
+            Tải mẫu Excel chuẩn HUIT (.xlsx) hoặc dùng tệp CSV UTF-8. Tối đa 1.000 dòng và 5 MB; nếu có dòng lỗi, toàn bộ file sẽ không được nhập.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -554,15 +712,15 @@ function CatalogImportPanel({ kind, onImported }) {
               type="button"
               onClick={exportList}
             >
-              Xuất danh sách CSV
+              Xuất danh sách Excel (.xlsx)
             </button>
           )}
           <button
-            className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer transition-colors"
+            className="px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg cursor-pointer transition-colors"
             type="button"
             onClick={download}
           >
-            Tải mẫu CSV
+            Tải mẫu Excel (.xlsx)
           </button>
         </div>
       </div>
@@ -570,7 +728,7 @@ function CatalogImportPanel({ kind, onImported }) {
       <form className="flex flex-wrap items-center gap-3" onSubmit={upload}>
         <input
           type="file"
-          accept=".csv,text/csv"
+          accept=".xlsx,.csv,text/csv"
           onChange={(e) => setFile(e.target.files?.[0] || null)}
           className="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
         />
@@ -699,7 +857,10 @@ function CompanyTable({ rows, approve, onEdit }) {
             {pagination.items.map((x) => (
               <tr key={x.maCongTy} className="hover:bg-slate-50/50">
                 <td className="p-2.5 font-mono">{x.maCongTy}</td>
-                <td className="p-2.5 font-medium text-slate-900">{x.tenCongTy}</td>
+                <td className="p-2.5 font-medium text-slate-900">
+                  <div>{x.tenCongTy}</div>
+                  {x.maSoThue && <div className="font-mono text-[11px] text-slate-500">MST: {x.maSoThue}</div>}
+                </td>
                 <td className="p-2.5">{x.viTriTuyen}</td>
                 <td className="p-2.5 text-slate-500">{x.yeuCau}</td>
                 <td className="p-2.5">
@@ -712,7 +873,7 @@ function CompanyTable({ rows, approve, onEdit }) {
                         : 'bg-amber-50 text-amber-700 border border-amber-200'
                     }`}
                   >
-                    {x.trangThai}
+                    {({ DaDuyet: 'Đã duyệt', ChoDuyet: 'Chờ duyệt', DongBang: 'Tạm dừng', TuChoi: 'Từ chối' }[x.trangThai] || x.trangThai)}
                   </span>
                 </td>
                 <td className="p-2.5">
@@ -904,6 +1065,8 @@ function CreateForm({ tab, reload, editItem, onCancel }) {
       ? [
           ['MaCongTy', 'Mã công ty'],
           ['TenCongTy', 'Tên công ty'],
+          ['MaSoThue', 'Mã số thuế'],
+          ['DiaChi', 'Địa chỉ'],
           ['ViTriTuyen', 'Vị trí tuyển'],
           ['ThoiGian', 'Thời gian'],
           ['SoLuongNhan', 'Số lượng nhận'],
@@ -1257,7 +1420,7 @@ function CreateForm({ tab, reload, editItem, onCancel }) {
                 if (!key.startsWith('ThoiGian')) setF({ ...f, [key]: e.target.value })
               }}
               disabled={editItem && ['MaSV', 'MaGV', 'MaCongTy', 'MaSo'].includes(key)}
-              required={!['KyNang', 'CongNghe', 'DuAnDaThucHien', 'Gpa', 'YeuCau'].includes(key)}
+              required={!['KyNang', 'CongNghe', 'DuAnDaThucHien', 'Gpa', 'YeuCau', 'MaSoThue', 'DiaChi'].includes(key)}
               className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs placeholder:text-slate-400 focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-hidden"
             />
           )

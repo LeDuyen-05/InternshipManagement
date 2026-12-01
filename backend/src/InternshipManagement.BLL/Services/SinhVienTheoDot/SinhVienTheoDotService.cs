@@ -63,11 +63,24 @@ public partial class SinhVienTheoDotService(AppDbContext db, TimeProvider? clock
             throw new ArgumentException("MSSV không hợp lệ.");
         var ids = request.MaSinhViens.Select(x => x.Trim().ToUpperInvariant()).Distinct().ToArray();
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable) : null;
-        await RequireRound(request.MaDot, true);
+        var round = await RequireRound(request.MaDot, true);
         var students = await db.SinhViens.AsNoTracking().Where(s => ids.Contains(s.MaSV.ToUpper())).Select(s => s.MaSV).ToListAsync();
         var found = students.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var missing = ids.Where(id => !found.Contains(id)).ToArray();
         if (missing.Length != 0) throw new ArgumentException($"MSSV chưa có trong danh mục: {string.Join(", ", missing)}. Chưa thêm sinh viên nào.");
+        if (!string.IsNullOrWhiteSpace(round.MaLoaiThucTap))
+        {
+            var loai = round.MaLoaiThucTap;
+            var conflicts = await db.SinhVienThamGiaDots.AsNoTracking()
+                .Where(x => x.DangThamGia && x.MaDot != request.MaDot && students.Contains(x.MaSV)
+                    && db.DotThucTaps.Any(d => d.MaSo == x.MaDot && d.MaLoaiThucTap == loai)
+                    && !db.ChotDotThucTaps.Any(c => c.MaDot == x.MaDot && c.TrangThai == "DaChot")
+                    && !db.KhongHoanTatDots.Any(k => k.MaDot == x.MaDot && k.MaSV == x.MaSV && k.HieuLuc))
+                .Select(x => x.MaSV + " (" + x.MaDot + ")")
+                .Distinct().ToListAsync();
+            if (conflicts.Count > 0)
+                throw new ArgumentException($"Sinh viên đang tham gia đợt khác cùng loại thực tập ({loai}): {string.Join(", ", conflicts)}. Không thể thêm trùng đợt.");
+        }
         var existing = await db.SinhVienThamGiaDots.Where(x => x.MaDot == request.MaDot && students.Contains(x.MaSV)).ToDictionaryAsync(x => x.MaSV);
         var now = _clock.GetUtcNow();
         var added = 0;

@@ -112,17 +112,21 @@ public class CongBoDanhSachService(AppDbContext db, SinhVienTheoDotService roste
     {
         var students = (await roster.GetAsync(maDot)).SinhViens;
         if (students.Count == 0) throw new InvalidOperationException("Đợt chưa có SV tham gia để công bố.");
-        var placements = await db.PhanBoThucTaps.AsNoTracking().Where(x => x.MaDot == maDot && x.TrangThai != "Huy").Include(x => x.ViTri).ToListAsync();
+        var placements = await db.PhanBoThucTaps.AsNoTracking().Where(x => x.MaDot == maDot && x.TrangThai != "Huy").Include(x => x.ViTri).Include(x => x.CongTy).ToListAsync();
         var outside = await db.DeXuatThucTapTuTims.AsNoTracking().Where(x => x.MaDot == maDot && x.TrangThai == "DaDuyet").ToListAsync();
         if (placements.GroupBy(x => x.MaSinhVien).Any(g => g.Count() > 1)) throw new InvalidOperationException("SV có nhiều nơi hiệu lực; Khoa cần kiểm tra trước khi công bố.");
         if (!students.Any(x => x.CoPhanBoChinhThuc)) throw new InvalidOperationException("Chưa có nơi thực tập chính thức nào; Khoa rà phân bổ trước khi công bố dự kiến.");
-        return students.Select(s => new DongDanhSachDuKien(s.MaSV, s.HoTen, s.Lop, s.CoPhanBoChinhThuc,
-            s.CoPhanBoChinhThuc ? s.MaPhanBo : null, s.CoPhanBoChinhThuc ? s.MaCongTy : null,
-            s.CoPhanBoChinhThuc ? placements.FirstOrDefault(p => p.MaPhanBo == s.MaPhanBo)?.TenCongTyXacNhan ?? s.TenCongTy : null,
-            s.CoPhanBoChinhThuc ? placements.FirstOrDefault(p => p.MaPhanBo == s.MaPhanBo)?.ViTri?.TenViTri : null,
-            s.NgayBatDauThucTap, s.NgayKetThucThucTap, s.TenTrangThai,
-            s.CoPhanBoChinhThuc ? placements.FirstOrDefault(p => p.MaPhanBo == s.MaPhanBo)?.DiaChiCongTyXacNhan ?? outside.FirstOrDefault(t => t.MaPhanBo == s.MaPhanBo)?.DiaChi : null,
-            s.CoPhanBoChinhThuc ? placements.FirstOrDefault(p => p.MaPhanBo == s.MaPhanBo)?.MaSoThueCongTyXacNhan : null)).ToList();
+        return students.Select(s => {
+            var p = s.CoPhanBoChinhThuc ? placements.FirstOrDefault(x => x.MaPhanBo == s.MaPhanBo) : null;
+            var t = s.CoPhanBoChinhThuc ? outside.FirstOrDefault(x => x.MaPhanBo == s.MaPhanBo) : null;
+            return new DongDanhSachDuKien(s.MaSV, s.HoTen, s.Lop, s.CoPhanBoChinhThuc,
+                s.CoPhanBoChinhThuc ? s.MaPhanBo : null, s.CoPhanBoChinhThuc ? s.MaCongTy : null,
+                s.CoPhanBoChinhThuc ? p?.TenCongTyXacNhan ?? s.TenCongTy : null,
+                s.CoPhanBoChinhThuc ? p?.ViTri?.TenViTri : null,
+                s.NgayBatDauThucTap, s.NgayKetThucThucTap, s.TenTrangThai,
+                s.CoPhanBoChinhThuc ? p?.DiaChiCongTyXacNhan ?? t?.DiaChi ?? p?.CongTy?.DiaChi : null,
+                s.CoPhanBoChinhThuc ? p?.MaSoThueCongTyXacNhan ?? t?.MaSoThue ?? p?.CongTy?.MaSoThue : null);
+        }).ToList();
     }
     public async Task<object> FacultyGetAsync(string maDot)
     {

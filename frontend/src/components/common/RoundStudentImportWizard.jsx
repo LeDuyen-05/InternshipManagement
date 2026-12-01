@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { roundStudentImportService } from '../../services/roundStudentImportService'
 import { getLoaiThucTapInfo, loaiThucTapOptions } from '../../utils/dotThucTap'
+import { addHuitHeader, loadHuitLogo } from '../../utils/exportHuitExcel'
+import { laCotHoTen, laCotMaSinhVien, timDongTieuDeCot } from '../../utils/excelImport'
 
 const TRANG_THAI_DOT_LABELS = {
   ChuaBatDau: 'Chưa bắt đầu',
@@ -96,20 +98,55 @@ export default function RoundStudentImportWizard({
 
   const currentRoundObj = rounds.find((r) => r.maSo === selectedMaDot)
 
-  // Tải file mẫu CSV
-  const handleDownloadMauCsv = async () => {
+  // Tải file mẫu Excel chuẩn HUIT (.xlsx)
+  const handleDownloadMauExcel = async () => {
     try {
-      const blob = await roundStudentImportService.downloadMauCsv()
+      const { default: ExcelJS } = await import('exceljs')
+      const workbook = new ExcelJS.Workbook()
+      const sheet = workbook.addWorksheet('DanhSachSinhVienTheoDot')
+      const widths = [16, 26, 15, 13, 10, 26]
+      widths.forEach((width, i) => {
+        sheet.getColumn(i + 1).width = width
+      })
+      const headerRowNumber = addHuitHeader(sheet, {
+        title: 'Biểu mẫu nhập danh sách sinh viên thực tập theo đợt',
+        infoLines: ['Điền từ dòng sau tiêu đề cột; giữ nguyên tên các cột. MSSV nhập dạng văn bản, GPA thang 0–4 (dùng dấu chấm).'],
+        widths,
+        logo: await loadHuitLogo(),
+      })
+      sheet.getColumn(1).numFmt = '@'
+      const headerRow = sheet.getRow(headerRowNumber)
+      headerRow.values = ['MSSV', 'Họ và tên', 'Lớp', 'Khóa học', 'GPA', 'Chuyên ngành']
+      headerRow.height = 24
+      headerRow.eachCell((cell) => {
+        cell.font = { name: 'Times New Roman', size: 10, bold: true, color: { argb: 'FF002060' } }
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDDEBF7' } }
+        cell.alignment = { horizontal: 'center', vertical: 'middle' }
+        cell.border = Object.fromEntries(['top', 'left', 'bottom', 'right'].map((side) => [side, { style: 'thin', color: { argb: 'FF8EA9C1' } }]))
+      })
+      ;[
+        ['2001215001', 'Nguyễn Văn A', '12DHTH01', '2022', 3.35, 'Công nghệ thông tin'],
+        ['2001215002', 'Trần Thị B', '12DHTH02', '2022', 3.10, 'Khoa học dữ liệu'],
+      ].forEach((values, i) => {
+        const row = sheet.getRow(headerRowNumber + 1 + i)
+        row.values = values
+        row.eachCell((cell) => {
+          cell.font = { name: 'Times New Roman', size: 10 }
+          cell.border = Object.fromEntries(['top', 'left', 'bottom', 'right'].map((side) => [side, { style: 'thin', color: { argb: 'FFE2E8F0' } }]))
+        })
+      })
+      const buffer = await workbook.xlsx.writeBuffer()
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = 'mau-sinh-vien-theo-dot.csv'
+      a.download = 'Mau_DanhSach_SinhVien_TheoDot.xlsx'
       document.body.appendChild(a)
       a.click()
       a.remove()
       window.URL.revokeObjectURL(url)
     } catch {
-      setError('Không thể tải file mẫu CSV.')
+      setError('Không thể tạo file mẫu Excel.')
     }
   }
 
@@ -168,13 +205,16 @@ export default function RoundStudentImportWizard({
 
     setSheetRows(rows)
 
-    // Tự động đoán dòng tiêu đề (chứa 'MSSV' hoặc 'Mã SV')
-    let headerIdx = 0
-    for (let i = 0; i < Math.min(rows.length, 10); i++) {
-      const rowText = rows[i].values.map((v) => String(v).toLowerCase()).join(' ')
-      if (rowText.includes('mssv') || rowText.includes('mã sv') || rowText.includes('họ tên')) {
-        headerIdx = i
-        break
+    // Tự động đoán dòng tiêu đề (ưu tiên khớp đồng thời cột MSSV và Họ tên để không nhận nhầm dòng ghi chú biểu mẫu HUIT)
+    let headerIdx = timDongTieuDeCot(rows.map((r) => r.values), [laCotMaSinhVien, laCotHoTen])
+    if (headerIdx < 0) {
+      headerIdx = 0
+      for (let i = 0; i < Math.min(rows.length, 15); i++) {
+        const rowText = rows[i].values.map((v) => String(v).toLowerCase()).join(' ')
+        if (rowText.includes('mssv') || rowText.includes('mã sv') || rowText.includes('họ tên')) {
+          headerIdx = i
+          break
+        }
       }
     }
     setHeaderRowIdx(headerIdx)
@@ -598,11 +638,11 @@ export default function RoundStudentImportWizard({
             </div>
             <button
               type="button"
-              onClick={handleDownloadMauCsv}
+              onClick={handleDownloadMauExcel}
               className="text-blue-700 hover:text-blue-900 font-bold flex items-center gap-1 cursor-pointer"
             >
               <span className="material-symbols-outlined text-[16px]">download</span>
-              <span>Tải mẫu CSV chuẩn</span>
+              <span>Tải mẫu Excel chuẩn HUIT (.xlsx)</span>
             </button>
           </div>
 

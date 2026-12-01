@@ -13,6 +13,7 @@ public class DeXuatThucTapTuTimConfiguration : IEntityTypeConfiguration<DeXuatTh
         foreach (var property in new[] { "MaHoSo", "MaSV", "MaDot", "MaCongTy", "MaPhanBo", "NguoiDuyet" })
             builder.Property<string>(property).HasMaxLength(20);
         builder.Property(x => x.TenCongTy).HasMaxLength(200).IsRequired();
+        builder.Property(x => x.MaSoThue).HasMaxLength(30);
         builder.Property(x => x.DiaChi).HasMaxLength(500).IsRequired();
         builder.Property(x => x.ViTri).HasMaxLength(200).IsRequired();
         builder.Property(x => x.NguoiLienHe).HasMaxLength(200).IsRequired();

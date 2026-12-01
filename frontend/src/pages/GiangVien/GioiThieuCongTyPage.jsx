@@ -26,6 +26,8 @@ export default function GioiThieuCongTyPage() {
 
   // Form đề xuất công ty
   const [tenCongTy, setTenCongTy] = useState('')
+  const [maSoThue, setMaSoThue] = useState('')
+  const [diaChi, setDiaChi] = useState('')
   const [viTriTuyen, setViTriTuyen] = useState('')
   const [soLuongNhan, setSoLuongNhan] = useState(3)
   const [thoiGian, setThoiGian] = useState('Từ 15/10/2026 đến 15/01/2027')
@@ -168,6 +170,8 @@ export default function GioiThieuCongTyPage() {
       const res = await gioiThieuService.deXuatMoi({
         maGV: currentMaGV,
         tenCongTy: tenCongTy.trim(),
+        maSoThue: maSoThue.trim() || null,
+        diaChi: diaChi.trim() || null,
         viTriTuyen: viTriTuyen.trim(),
         soLuongNhan: Number(soLuongNhan) || 1,
         thoiGian: thoiGian.trim(),
@@ -177,6 +181,8 @@ export default function GioiThieuCongTyPage() {
       if (res.data?.success) {
         setSuccessMsg(res.data.message || 'Đề xuất doanh nghiệp mới thành công!')
         setTenCongTy('')
+        setMaSoThue('')
+        setDiaChi('')
         setViTriTuyen('')
         setYeuCau('')
         setActiveTab('mine')
@@ -302,6 +308,35 @@ export default function GioiThieuCongTyPage() {
                   required
                   className="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-800 text-xs focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Mã số thuế DN
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={30}
+                    placeholder="VD: 0309898761"
+                    value={maSoThue}
+                    onChange={(e) => setMaSoThue(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-800 font-mono text-xs focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Địa chỉ công ty
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={500}
+                    placeholder="Số nhà, đường, quận/huyện..."
+                    value={diaChi}
+                    onChange={(e) => setDiaChi(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-800 text-xs focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none transition"
+                  />
+                </div>
               </div>
 
               <div>

@@ -22,12 +22,19 @@ export default function ModalOverlay({ children, onClose, isOpen = true }) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-[100] flex justify-center overflow-y-auto bg-slate-900/50 p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose?.()
       }}
     >
-      {children}
+      <div
+        className="my-auto w-full flex justify-center"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) onClose?.()
+        }}
+      >
+        {children}
+      </div>
     </div>,
     document.body
   )

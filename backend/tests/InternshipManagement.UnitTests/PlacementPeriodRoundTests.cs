@@ -97,4 +97,43 @@ public class PlacementPeriodRoundTests
     {
         Assert.Null(PlacementPeriod.OutsideRound(new(2020, 1, 1), new(2030, 1, 1), new DotThucTap()));
     }
+
+    [Fact]
+    public async Task SelfFoundApprovalRejectsConflictingTaxCodesBeforeCreatingPlacement()
+    {
+        await using var db = Db();
+        db.CongTys.Single().MaSoThue = "0309898761";
+        await db.SaveChangesAsync();
+        var service = new ThucTapTuTimService(db);
+        var dossier = await service.SubmitAsync("SV2", SelfFound(new(2027, 2, 1), new(2027, 5, 1)) with { MaSoThue = "0309898762" });
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.ReviewAsync(dossier.MaHoSo, "K", new("DaDuyet", MaCongTy: "CT")));
+
+        Assert.Contains("Mã số thuế", error.Message);
+        db.ChangeTracker.Clear();
+        Assert.Equal("ChoDuyet", (await db.DeXuatThucTapTuTims.SingleAsync()).TrangThai);
+        Assert.Empty(await db.PhanBoThucTaps.Where(x => x.MaSinhVien == "SV2").ToListAsync());
+        Assert.Equal("0309898761", (await db.CongTys.SingleAsync()).MaSoThue);
+    }
+
+    [Theory]
+    [InlineData("0309898761", "0309898761")]
+    [InlineData("0309898761", null)]
+    [InlineData(null, "0309898761")]
+    public async Task SelfFoundApprovalPreservesConsistentTaxCode(string? companyTax, string? dossierTax)
+    {
+        await using var db = Db();
+        db.CongTys.Single().MaSoThue = companyTax;
+        await db.SaveChangesAsync();
+        var service = new ThucTapTuTimService(db);
+        var dossier = await service.SubmitAsync("SV2", SelfFound(new(2027, 2, 1), new(2027, 5, 1)) with { MaSoThue = dossierTax });
+
+        await service.ReviewAsync(dossier.MaHoSo, "K", new("DaDuyet", MaCongTy: "CT"));
+
+        db.ChangeTracker.Clear();
+        Assert.Equal("0309898761", (await db.PhanBoThucTaps.SingleAsync(x => x.MaSinhVien == "SV2")).MaSoThueCongTyXacNhan);
+        Assert.Equal("0309898761", (await db.CongTys.SingleAsync()).MaSoThue);
+        Assert.Equal("DaDuyet", (await db.DeXuatThucTapTuTims.SingleAsync()).TrangThai);
+    }
 }

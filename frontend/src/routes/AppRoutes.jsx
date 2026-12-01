@@ -122,6 +122,7 @@ export default function AppRoutes() {
         <Route path="/khoa" element={<Guard roles={['VT02']}><KhoaPage /></Guard>} />
         <Route path="/khoa/dashboard" element={<Navigate to="/khoa/thong-ke-clo" replace />} />
         <Route path="/khoa/dot-thuc-tap" element={<Guard roles={['VT02']}><KhoaPage initialTab="dot" /></Guard>} />
+        <Route path="/khoa/giang-vien" element={<Guard roles={['VT02']}><KhoaPage initialTab="gv" /></Guard>} />
         <Route path="/khoa/doanh-nghiep" element={<Guard roles={['VT02']}><KhoaDoanhNghiepPage /></Guard>} />
         <Route path="/khoa/dang-ky" element={<Guard roles={['VT02']}><KhoaOperationsPage mode="registrations" /></Guard>} />
         <Route path="/khoa/phan-bo" element={<Guard roles={['VT02']}><PhanBoGVHDPage /></Guard>} />

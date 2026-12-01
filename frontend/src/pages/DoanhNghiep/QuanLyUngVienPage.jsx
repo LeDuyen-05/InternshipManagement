@@ -320,7 +320,7 @@ export default function QuanLyUngVienPage() {
                             Xem CV
                           </button>
 
-                          {c.trangThai !== 'DaDuyet' && !daDongTuyen && canApproveCandidate(c) && (
+                          {c.trangThai === 'ChoDuyet' && !daDongTuyen && canApproveCandidate(c) && (
                             <button
                               type="button"
                               disabled={isProcessing}
@@ -510,7 +510,7 @@ export default function QuanLyUngVienPage() {
                     Từ chối hồ sơ
                   </button>
                 )}
-                {selectedCandidate.trangThai !== 'DaDuyet' && !daDongTuyen && canApproveCandidate(selectedCandidate) && (
+                {selectedCandidate.trangThai === 'ChoDuyet' && !daDongTuyen && canApproveCandidate(selectedCandidate) && (
                   <button
                     type="button"
                     onClick={() => handleUpdateStatus(selectedCandidate.maDK, 'DaDuyet')}

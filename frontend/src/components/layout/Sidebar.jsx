@@ -63,6 +63,7 @@ export default function Sidebar({ currentRole, onRoleChange }) {
         { path: '/khoa/thong-ke-clo', label: 'Đánh giá CLO & Khóa đợt', icon: 'fact_check' },
       ],
       tienIch: [
+        { path: '/khoa/giang-vien', label: 'Danh mục giảng viên', icon: 'school' },
         { path: '/khoa/han-bao-cao', label: 'Lịch hạn nộp báo cáo', icon: 'event_busy' },
         { path: '/khoa/tieu-chi', label: 'Tiêu chí đánh giá CLO', icon: 'rule' },
         { path: '/thong-bao', label: 'Quản lý thông báo', icon: 'campaign' },

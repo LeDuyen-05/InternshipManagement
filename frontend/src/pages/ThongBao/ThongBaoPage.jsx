@@ -99,6 +99,7 @@ export default function ThongBaoPage() {
     const target = getTargetMeta(sn.doiTuong)
     return {
       id: `srv-${sn.maThongBao}`,
+      maThongBao: sn.maThongBao,
       title: sn.tieuDe,
       sender: sn.maNguoiGui || 'Văn phòng Khoa',
       date: sn.ngayTao
@@ -429,7 +430,9 @@ export default function ThongBaoPage() {
                     </p>
 
                     {/* Tệp đính kèm / Link Google Drive nếu có */}
-                    <DocumentAttachments key={item.id} kind="Notification" resourceId={item.id} title="Tệp đính kèm thông báo" readOnly={user?.maVaiTro !== 'VT02'} defer />
+                    {item.maThongBao && (
+                      <DocumentAttachments key={item.maThongBao} kind="Notification" resourceId={item.maThongBao} title="Tệp đính kèm thông báo" readOnly={user?.maVaiTro !== 'VT02'} defer />
+                    )}
                     {item.attachment && (() => {
                       const rawUrl = item.attachment.trim()
                       const finalUrl = rawUrl.startsWith('http://') || rawUrl.startsWith('https://')

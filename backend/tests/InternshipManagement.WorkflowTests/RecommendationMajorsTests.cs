@@ -42,6 +42,28 @@ public class RecommendationMajorsTests(ITestOutputHelper output)
     }
 
     [Theory]
+    [InlineData("dữ; liệu", "")]
+    [InlineData("dữ liệu", "dữ liệu")]
+    [InlineData("xử lý ngôn ngữ tự nhiên", "xử lý ngôn ngữ tự nhiên")]
+    [InlineData("Python SQL React", "python|sql|react")]
+    [InlineData("Python dữ liệu SQL", "python|dữ liệu|sql")]
+    public async Task MatchedKeywordsSuppressLoneSyllablesAndKeepTechnologiesSeparate(string text, string expected)
+    {
+        await using var db = await SeedAsync();
+        db.CongTys.Add(new() { MaCongTy = "KEYWORDS", TenCongTy = "Keywords", TrangThai = "DaDuyet" });
+        db.CongTyTheoDots.Add(new() { MaCongTy = "KEYWORDS", MaDot = "A", ViTriTuyen = "Role", YeuCau = text,
+            SoLuongNhan = 3, MoDangKy = Time.GetUtcNow().AddDays(-1), HanDangKy = Time.GetUtcNow().AddDays(5) });
+        db.SinhViens.Add(new() { MaSV = "SV", HoTen = "Sinh viên", KyNang = text });
+        await db.SaveChangesAsync();
+
+        var result = await new RecommendationService(db, Time).RecommendAsync("SV", k: 20, maDot: "A");
+
+        var offer = Assert.Single(result.Items.Where(x => x.MaCongTy == "KEYWORDS"));
+        Assert.Equal(expected.Split('|', StringSplitOptions.RemoveEmptyEntries).OrderBy(x => x, StringComparer.Ordinal), offer.TuKhoaTrungKhop);
+        Assert.True(offer.CosineScore > 0); // Lọc hiển thị không loại bỏ kết quả xếp hạng.
+    }
+
+    [Theory]
     [InlineData("Kế toán doanh nghiệp", "Hạch toán kế toán, kê khai thuế, lập báo cáo tài chính, Excel, phần mềm MISA", "KETOAN")]
     [InlineData("Marketing", "Viết content mạng xã hội, chạy quảng cáo Facebook Ads và Google Ads, SEO website, thiết kế Canva", "MARKETING")]
     [InlineData("Quản trị nhân lực", "Tuyển dụng và phỏng vấn ứng viên, quản lý hồ sơ nhân viên, chấm công, tính lương, luật lao động", "NHANSU")]
@@ -59,5 +81,29 @@ public class RecommendationMajorsTests(ITestOutputHelper output)
         output.WriteLine($"{nganh}: " + string.Join(" | ", result.Items.Select(x => $"{x.MaCongTy} {x.CosineScore:0.000}")));
         Assert.Equal("BaselineOnly", result.ModelStatus);
         Assert.Equal(expected, result.Items[0].MaCongTy);
+    }
+
+    [Fact]
+    public async Task EmbeddedLambdaMartReportsDistinctStatusVersionAndRanksRelevantOffersFirst()
+    {
+        await using var db = await SeedAsync();
+        db.SinhViens.Add(new()
+        {
+            MaSV = "SV_BE", HoTen = "Sinh viên Backend", Gpa = 3.4m,
+            ChuyenNganh = "Công nghệ phần mềm",
+            KyNang = "C#, ASP.NET Core Web API, SQL Server, Entity Framework, Git"
+        });
+        await db.SaveChangesAsync();
+
+        var scorer = new HttpLtrScorer(new HttpClient(), new LtrOptions { Enabled = false, EmbeddedFallback = true });
+        var result = await new RecommendationService(db, Time, scorer).RecommendAsync("SV_BE", k: 5, maDot: "A");
+
+        Assert.Equal("EmbeddedApproximation", result.ModelStatus);
+        Assert.False(result.DaSuDungModelTrain);
+        Assert.StartsWith("embedded-approx-", result.ModelVersion);
+        Assert.NotEqual(LtrOptions.ModelHash, result.ModelVersion);
+        Assert.Contains("LambdaMART nhúng với đặc trưng xấp xỉ", result.ThuatToan);
+        Assert.Equal("BACKEND", result.Items[0].MaCongTy);
+        Assert.NotNull(result.Items[0].RankingScore);
     }
 }

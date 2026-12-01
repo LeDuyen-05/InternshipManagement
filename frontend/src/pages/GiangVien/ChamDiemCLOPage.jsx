@@ -550,7 +550,7 @@ export default function ChamDiemCLOPage() {
                   <span className="text-slate-800"> — {c.tenTieuChi}</span>
                   {rawTen !== '' && (
                     <span className="ml-2 text-xs text-slate-500">
-                      (Điểm phiếu DN: <b>{rawTen}/10</b>)
+                      (Điểm phiếu DN: <b>{Number.isFinite(Number(rawTen)) ? Number(Number(rawTen).toFixed(2)) : rawTen}/10</b>)
                     </span>
                   )}
                 </div>

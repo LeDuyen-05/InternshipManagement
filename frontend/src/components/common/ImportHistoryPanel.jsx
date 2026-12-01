@@ -275,7 +275,9 @@ export default function ImportHistoryPanel({ initialMaDot }) {
                   </div>
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
                     <span className="text-[10px] text-slate-400 block font-bold uppercase">Trạng thái</span>
-                    <span className="font-bold text-slate-900">{sessionDetail.trangThai}</span>
+                    <span className="font-bold text-slate-900">
+                      {({ DaNhap: 'Đã nhập', ChoNhap: 'Chờ nhập', HetHan: 'Hết hạn', Huy: 'Đã hủy' }[sessionDetail.trangThai] || sessionDetail.trangThai)}
+                    </span>
                   </div>
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
                     <span className="text-[10px] text-slate-400 block font-bold uppercase">Phiên bản</span>

@@ -7,6 +7,7 @@ public class DeXuatThucTapTuTim
     public string MaDot { get; set; } = default!;
     public string? MaCongTy { get; set; }
     public string TenCongTy { get; set; } = default!;
+    public string? MaSoThue { get; set; }
     public string DiaChi { get; set; } = default!;
     public string ViTri { get; set; } = default!;
     public string NguoiLienHe { get; set; } = default!;

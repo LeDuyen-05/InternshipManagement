@@ -40,6 +40,7 @@ const blankPlan = {
 const blankCompany = {
   maCongTy: '',
   tenCongTy: '',
+  maSoThue: '',
   diaChi: '',
   viTriTuyen: '',
   yeuCau: '',
@@ -367,6 +368,7 @@ export default function KhoaDoanhNghiepPage() {
     setCompanyForm({
       maCongTy: item.maCongTy,
       tenCongTy: item.tenCongTy,
+      maSoThue: item.maSoThue || '',
       diaChi: item.diaChi || '',
       viTriTuyen: item.viTriTuyen || '',
       yeuCau: item.yeuCau || '',
@@ -535,6 +537,8 @@ export default function KhoaDoanhNghiepPage() {
         stt: idx + 1,
         maCongTy: x.maCongTy,
         tenCongTy: x.tenCongTy,
+        maSoThue: x.maSoThue || '—',
+        diaChi: x.diaChi || '—',
         viTriTuyen: x.viTriTuyen || '—',
         thoiGian: x.thoiGian || '—',
         soLuongNhan: x.soLuongNhan != null ? x.soLuongNhan : '—',
@@ -550,11 +554,13 @@ export default function KhoaDoanhNghiepPage() {
         columns: [
           { header: 'STT', key: 'stt', width: 8, align: 'center' },
           { header: 'Mã DN', key: 'maCongTy', width: 16, align: 'center' },
-          { header: 'Tên doanh nghiệp', key: 'tenCongTy', width: 40 },
-          { header: 'Vị trí tuyển dụng', key: 'viTriTuyen', width: 32 },
+          { header: 'Tên doanh nghiệp', key: 'tenCongTy', width: 38 },
+          { header: 'Mã số thuế', key: 'maSoThue', width: 18, align: 'center' },
+          { header: 'Địa chỉ', key: 'diaChi', width: 34 },
+          { header: 'Vị trí tuyển dụng', key: 'viTriTuyen', width: 30 },
           { header: 'Thời gian', key: 'thoiGian', width: 16, align: 'center' },
           { header: 'Chỉ tiêu', key: 'soLuongNhan', width: 14, align: 'center' },
-          { header: 'Yêu cầu tuyển dụng', key: 'yeuCau', width: 42 },
+          { header: 'Yêu cầu tuyển dụng', key: 'yeuCau', width: 40 },
           { header: 'Trạng thái', key: 'trangThai', width: 16, align: 'center' },
         ],
         rows,
@@ -582,7 +588,9 @@ export default function KhoaDoanhNghiepPage() {
         stt: idx + 1,
         maCongTy: x.maCongTy,
         tenCongTy: x.tenCongTy,
+        maSoThue: x.maSoThue || '—',
         viTriTuyen: x.viTriTuyen || (x.viTris?.map((v) => v.tenViTri).join(', ') || '—'),
+        diaChi: x.diaChi || '—',
         soLuongNhan: x.soLuongNhan ?? 0,
         daTiepNhan: x.daTiepNhan ?? 0,
         conLai: Math.max(0, (x.soLuongNhan ?? 0) - (x.daTiepNhan ?? 0)),
@@ -598,8 +606,10 @@ export default function KhoaDoanhNghiepPage() {
         columns: [
           { header: 'STT', key: 'stt', width: 8, align: 'center' },
           { header: 'Mã DN', key: 'maCongTy', width: 16, align: 'center' },
-          { header: 'Tên doanh nghiệp', key: 'tenCongTy', width: 40 },
+          { header: 'Tên doanh nghiệp', key: 'tenCongTy', width: 38 },
+          { header: 'Mã số thuế', key: 'maSoThue', width: 18, align: 'center' },
           { header: 'Vị trí tuyển dụng', key: 'viTriTuyen', width: 32 },
+          { header: 'Địa chỉ', key: 'diaChi', width: 34 },
           { header: 'Chỉ tiêu', key: 'soLuongNhan', width: 14, align: 'center' },
           { header: 'Đã nhận', key: 'daTiepNhan', width: 14, align: 'center' },
           { header: 'Còn lại', key: 'conLai', width: 14, align: 'center' },
@@ -1019,7 +1029,9 @@ export default function KhoaDoanhNghiepPage() {
                         <tr key={x.maCongTy} className="hover:bg-slate-50/70 transition-colors">
                           <td className="py-3 px-4">
                             <div className="font-bold text-slate-900 text-sm">{x.tenCongTy}</div>
-                            <div className="font-mono text-[11px] text-slate-400">{x.maCongTy}</div>
+                            <div className="font-mono text-[11px] text-slate-400">
+                              {x.maCongTy}{x.maSoThue ? ` · MST: ${x.maSoThue}` : ''}
+                            </div>
                             <div className="text-xs text-slate-500 whitespace-pre-line">{x.diaChi || 'Chưa cập nhật địa chỉ'}</div>
                             {/* Chi tiết các vị trí JD */}
                             <div className="mt-2 space-y-1">
@@ -1279,6 +1291,9 @@ export default function KhoaDoanhNghiepPage() {
                           </td>
                           <td className="py-3.5 px-4 font-bold text-slate-900">
                             {x.tenCongTy}
+                            {x.maSoThue && (
+                              <div className="font-mono text-[11px] font-medium text-slate-500">MST: {x.maSoThue}</div>
+                            )}
                             <div className="text-xs font-normal text-slate-500 whitespace-pre-line">{x.diaChi || 'Chưa cập nhật địa chỉ'}</div>
                           </td>
                           <td className="py-3.5 px-4 text-slate-700">
@@ -1952,6 +1967,22 @@ export default function KhoaDoanhNghiepPage() {
                         setCompanyForm({ ...companyForm, tenCongTy: e.target.value })
                       }
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-800"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1.5">
+                      Mã số thuế doanh nghiệp
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={30}
+                      placeholder="VD: 0309898761 (10 hoặc 13 số)"
+                      value={companyForm.maSoThue}
+                      onChange={(e) =>
+                        setCompanyForm({ ...companyForm, maSoThue: e.target.value })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-slate-800"
                     />
                   </div>
 

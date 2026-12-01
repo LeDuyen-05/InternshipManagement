@@ -310,17 +310,28 @@ export default function GoiYCongTyAIPage() {
             {topList.length > 0 && (
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 flex-wrap">
                     <span>Doanh nghiệp được gợi ý theo hồ sơ</span>
                     <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-700">
                       Khảo sát {data?.tongSoCongTyKhaoSat || 0} công ty
                     </span>
+                    {data?.thuatToan && (
+                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                        data.modelStatus === 'EmbeddedApproximation'
+                          ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                          : data.modelStatus === 'TrainedModel'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-slate-100 text-slate-600 border-slate-200'
+                      }`}>
+                        {data.thuatToan}
+                      </span>
+                    )}
                   </h2>
                   <p className="text-xs font-medium text-slate-600 mt-1" role="status">
-                    Các doanh nghiệp được sắp xếp theo mức độ phù hợp với hồ sơ của bạn.
+                    {data?.thongBao || 'Các doanh nghiệp được sắp xếp theo mức độ phù hợp với hồ sơ của bạn.'}
                   </p>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Điểm gợi ý dựa trên thông tin trong hồ sơ và mô tả công việc (JD), không phải xác suất trúng tuyển.
+                    {data?.yNghiaDiem || 'Điểm gợi ý dựa trên thông tin trong hồ sơ và mô tả công việc (JD), không phải xác suất trúng tuyển.'}
                   </p>
                 </div>
 

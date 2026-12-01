@@ -12,6 +12,10 @@ if (-not (Test-Path $prodSecrets)) {
 
 Write-Host "`n=== BUOC 1: Build Frontend (React + Vite) ===" -ForegroundColor Cyan
 npm run build --prefix frontend
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Build Frontend that bai (exit code $LASTEXITCODE)." -ForegroundColor Red
+    exit $LASTEXITCODE
+}
 
 Write-Host "`n=== BUOC 2: Copy file tinh vao wwwroot cua Backend ===" -ForegroundColor Cyan
 $wwwroot = "backend\src\InternshipManagement.API\wwwroot"
@@ -28,6 +32,10 @@ if (Test-Path $publishDir) {
     Remove-Item -Path "$publishDir\*" -Recurse -Force
 }
 dotnet publish backend\src\InternshipManagement.API\InternshipManagement.API.csproj -c Release -o $publishDir
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Publish Backend that bai (exit code $LASTEXITCODE)." -ForegroundColor Red
+    exit $LASTEXITCODE
+}
 
 Write-Host "`n=== BUOC 4: Cau hinh web.config moi truong Production ===" -ForegroundColor Cyan
 $webConfigContent = @'
@@ -61,7 +69,8 @@ $zipFile = "publish.zip"
 if (Test-Path $zipFile) {
     Remove-Item -Path $zipFile -Force
 }
-Compress-Archive -Path "$publishDir\*" -DestinationPath $zipFile -Force
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $publishDir).Path, (Join-Path (Get-Location).Path $zipFile))
 
 $zipSize = (Get-Item $zipFile).Length / 1MB
 Write-Host "`n>>> HOAN TAT! File '$zipFile' ($([Math]::Round($zipSize, 2)) MB) da san sang de upload len hosting SmarterASP." -ForegroundColor Green

@@ -7,6 +7,7 @@ import DocumentAttachments from '../common/DocumentAttachments'
 
 const emptyForm = {
   tenCongTy: '',
+  maSoThue: '',
   diaChi: '',
   viTri: '',
   nguoiLienHe: '',
@@ -239,14 +240,13 @@ export default function ThucTapTuTimPanel({
             </label>
 
             <label className="block text-xs font-bold text-slate-700 space-y-1">
-              <span>Vị trí công việc được tiếp nhận <span className="text-rose-500">*</span></span>
+              <span>Mã số thuế doanh nghiệp <span className="text-slate-400 font-normal">(10 hoặc 13 số)</span></span>
               <input
-                required
-                maxLength={200}
-                placeholder="Ví dụ: Thực tập sinh Web Frontend / Backend"
-                value={form.viTri}
-                onChange={(event) => setForm((prev) => ({ ...prev, viTri: event.target.value }))}
-                className="block w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-medium"
+                maxLength={30}
+                placeholder="Ví dụ: 0309898761 hoặc 0309898761-001"
+                value={form.maSoThue}
+                onChange={(event) => setForm((prev) => ({ ...prev, maSoThue: event.target.value }))}
+                className="block w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-medium"
               />
             </label>
 
@@ -258,6 +258,18 @@ export default function ThucTapTuTimPanel({
                 placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố..."
                 value={form.diaChi}
                 onChange={(event) => setForm((prev) => ({ ...prev, diaChi: event.target.value }))}
+                className="block w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-medium"
+              />
+            </label>
+
+            <label className="block text-xs font-bold text-slate-700 space-y-1 md:col-span-2">
+              <span>Vị trí công việc được tiếp nhận <span className="text-rose-500">*</span></span>
+              <input
+                required
+                maxLength={200}
+                placeholder="Ví dụ: Thực tập sinh Web Frontend / Backend"
+                value={form.viTri}
+                onChange={(event) => setForm((prev) => ({ ...prev, viTri: event.target.value }))}
                 className="block w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-medium"
               />
             </label>
@@ -409,6 +421,12 @@ export default function ThucTapTuTimPanel({
                           </span>
                         </div>
                         <p className="text-xs text-slate-500 m-0 flex items-center gap-1.5 flex-wrap">
+                          {item.maSoThue && (
+                            <>
+                              <span className="font-mono text-slate-700 font-semibold">MST: {item.maSoThue}</span>
+                              <span>•</span>
+                            </>
+                          )}
                           <span>Địa chỉ: {item.diaChi}</span>
                           <span>•</span>
                           <span>Liên hệ: {item.nguoiLienHe} ({item.lienHe})</span>

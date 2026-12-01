@@ -12,13 +12,27 @@ public partial class SinhVienTheoDotService
         if (filter.Page is < 1 or > 1_000_000 || filter.PageSize is < 1 or > 100
             || filter.Search?.Length > 200 || filter.Lop?.Length > 50 || filter.KhoaHoc?.Length > 50 || filter.ChuyenNganh?.Length > 200)
             throw new ArgumentException("Bộ lọc danh mục sinh viên không hợp lệ.");
-        await RequireRound(filter.MaDot);
+        var round = await RequireRound(filter.MaDot);
         var students = db.SinhViens.AsNoTracking();
         var inRound = StudentIds(filter.MaDot);
         var classes = await students.Where(x => x.Lop != null && x.Lop != "").Select(x => x.Lop!).Distinct().OrderBy(x => x).ToListAsync(ct);
         var cohorts = await students.Where(x => x.KhoaHoc != null && x.KhoaHoc != "").Select(x => x.KhoaHoc!).Distinct().OrderBy(x => x).ToListAsync(ct);
         var majors = await students.Where(x => x.ChuyenNganh != null && x.ChuyenNganh != "").Select(x => x.ChuyenNganh!).Distinct().OrderBy(x => x).ToListAsync(ct);
-        if (filter.AnDaTrongDot) students = students.Where(x => !inRound.Contains(x.MaSV));
+        if (filter.AnDaTrongDot)
+        {
+            students = students.Where(x => !inRound.Contains(x.MaSV));
+            if (!string.IsNullOrWhiteSpace(round.MaLoaiThucTap))
+            {
+                var loai = round.MaLoaiThucTap;
+                var inSameTypeActive = db.SinhVienThamGiaDots.AsNoTracking()
+                    .Where(x => x.DangThamGia && x.MaDot != filter.MaDot
+                        && db.DotThucTaps.Any(d => d.MaSo == x.MaDot && d.MaLoaiThucTap == loai)
+                        && !db.ChotDotThucTaps.Any(c => c.MaDot == x.MaDot && c.TrangThai == "DaChot")
+                        && !db.KhongHoanTatDots.Any(k => k.MaDot == x.MaDot && k.MaSV == x.MaSV && k.HieuLuc))
+                    .Select(x => x.MaSV);
+                students = students.Where(x => !inSameTypeActive.Contains(x.MaSV));
+            }
+        }
         if (!string.IsNullOrWhiteSpace(filter.Lop)) students = students.Where(x => x.Lop == filter.Lop);
         if (!string.IsNullOrWhiteSpace(filter.KhoaHoc)) students = students.Where(x => x.KhoaHoc == filter.KhoaHoc);
         if (!string.IsNullOrWhiteSpace(filter.ChuyenNganh)) students = students.Where(x => x.ChuyenNganh == filter.ChuyenNganh);

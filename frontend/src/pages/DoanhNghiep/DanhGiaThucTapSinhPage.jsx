@@ -139,7 +139,10 @@ function PrintHuitEvaluationModal({ intern, activeCompany, onClose }) {
 
         {/* Nội dung Phiếu Nhận Xét Chuẩn HUIT (Khổ giấy A4 hiển thị/in) */}
         <div className="p-8 overflow-y-auto bg-slate-100 text-slate-900 print:p-0 print:bg-white print:overflow-visible">
-          <div className="max-w-[760px] mx-auto bg-white p-8 sm:p-12 shadow-md border border-slate-200 print:shadow-none print:border-none print:p-0 font-serif leading-relaxed text-[13px]">
+          <div
+            className="max-w-[760px] mx-auto bg-white p-8 sm:p-12 shadow-md border border-slate-200 print:shadow-none print:border-none print:p-0 leading-relaxed text-[13px]"
+            style={{ fontFamily: '"Times New Roman", Times, serif' }}
+          >
             {/* Header Trường & Khoa */}
             <div className="text-center pb-4 border-b border-slate-300">
               <h4 className="font-bold uppercase tracking-wider text-[14px]">
@@ -1355,7 +1358,7 @@ export default function DanhGiaThucTapSinhPage() {
                             <span>Đã lưu tạm</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                             <span>Chờ đánh giá</span>
                           </span>

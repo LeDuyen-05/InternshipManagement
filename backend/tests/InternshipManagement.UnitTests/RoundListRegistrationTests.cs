@@ -1,6 +1,11 @@
+using InternshipManagement.BLL.DTOs.SinhVienTheoDot;
 using InternshipManagement.BLL.DTOs.ThucTapTuTim;
+using InternshipManagement.BLL.Services.Admin;
+using InternshipManagement.BLL.Services.Auth;
 using InternshipManagement.BLL.Services.DangKyThucTap;
+using InternshipManagement.BLL.Services.SinhVienTheoDot;
 using InternshipManagement.BLL.Services.ThucTapTuTim;
+using InternshipManagement.BLL.Validators.SinhVien;
 using InternshipManagement.DAL;
 using InternshipManagement.DAL.Common;
 using InternshipManagement.DAL.Entities;
@@ -74,5 +79,43 @@ public class RoundListRegistrationTests
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => outside.SubmitAsync("OUTSIDE", Request()));
         Assert.Contains("nộp hồ sơ nơi thực tập tự tìm", error.Message);
         Assert.NotNull(await outside.SubmitAsync("LISTED", Request()));
+    }
+
+    [Theory]
+    [InlineData("DangDienRa")]
+    [InlineData("DaKetThuc")]
+    public async Task DirectAddAndImportBlockStudentsInUnclosedSameTypeRoundUntilClosed(string otherStatus)
+    {
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        db.DotThucTaps.AddRange(
+            new DotThucTap { MaSo = "D1", TenDot = "Đợt 1", NamHoc = "2026-2027", TrangThai = otherStatus, MaLoaiThucTap = "TTKS", MaRubric = "R" },
+            new DotThucTap { MaSo = "D2", TenDot = "Đợt 2", NamHoc = "2026-2027", TrangThai = "DangDienRa", MaLoaiThucTap = "TTKS", MaRubric = "R" });
+        db.SinhViens.Add(new SinhVien { MaSV = "SV01", HoTen = "Nguyễn Văn A" });
+        db.SinhVienThamGiaDots.Add(new SinhVienThamGiaDot
+        {
+            MaDot = "D1", MaSV = "SV01", DangThamGia = true,
+            NgayThem = DateTimeOffset.UtcNow, NguoiThem = "KHOA", NgayCapNhat = DateTimeOffset.UtcNow, NguoiCapNhat = "KHOA"
+        });
+        await db.SaveChangesAsync();
+
+        var rosterService = new SinhVienTheoDotService(db, TimeProvider.System);
+        var addError = await Assert.ThrowsAsync<ArgumentException>(() =>
+            rosterService.AddAsync(new ThemSinhVienTheoDotRequest("D2", ["SV01"]), "KHOA"));
+        Assert.Contains("D1", addError.Message);
+
+        var importService = new RoundStudentImportService(db, new SinhVienValidator(), TimeProvider.System, new PasswordService());
+        var blockedPreview = await importService.PreviewAsync(
+            new RoundImportRequest("D2", "ThemVaoDot", [new StudentImportRow("SV01", DungHoSoHienCo: true)]), "KHOA");
+        Assert.False(blockedPreview.CoTheNhap);
+        Assert.Contains(blockedPreview.Rows.Single().Loi, e => e.Contains("D1"));
+
+        // Sau khi đợt D1 đã chốt sổ thì cho phép nhập sang D2 bình thường.
+        db.ChotDotThucTaps.Add(new ChotDotThucTap { MaDot = "D1", TrangThai = "DaChot" });
+        await db.SaveRoundControlAsync();
+
+        var allowedPreview = await importService.PreviewAsync(
+            new RoundImportRequest("D2", "ThemVaoDot", [new StudentImportRow("SV01", DungHoSoHienCo: true)]), "KHOA");
+        Assert.True(allowedPreview.CoTheNhap);
+        Assert.Equal(1, await rosterService.AddAsync(new ThemSinhVienTheoDotRequest("D2", ["SV01"]), "KHOA"));
     }
 }

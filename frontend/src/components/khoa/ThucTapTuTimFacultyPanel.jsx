@@ -249,12 +249,16 @@ export default function ThucTapTuTimFacultyPanel({ maDot, canEdit = true }) {
               <div className="mt-4 pt-4 border-t border-slate-100 text-xs text-slate-600 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl">
                   <div>
-                    <span className="text-slate-400 font-medium">Địa chỉ công ty:</span>{' '}
-                    <span className="text-slate-800 font-medium">{item.diaChi || '—'}</span>
+                    <span className="text-slate-400 font-medium">Mã số thuế doanh nghiệp:</span>{' '}
+                    <span className="font-mono text-slate-800 font-semibold">{item.maSoThue || '—'}</span>
                   </div>
                   <div>
                     <span className="text-slate-400 font-medium">Vị trí công việc:</span>{' '}
                     <strong className="text-slate-900">{item.viTri || '—'}</strong>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <span className="text-slate-400 font-medium">Địa chỉ công ty:</span>{' '}
+                    <span className="text-slate-800 font-medium">{item.diaChi || '—'}</span>
                   </div>
                   <div>
                     <span className="text-slate-400 font-medium">Người liên hệ:</span>{' '}

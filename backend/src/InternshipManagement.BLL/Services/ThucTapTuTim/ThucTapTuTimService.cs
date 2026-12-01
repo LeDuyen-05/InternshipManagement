@@ -48,6 +48,15 @@ public class ThucTapTuTimService(AppDbContext db)
             TaiKhoanDNHoatDong = db.TaiKhoans.Count(a => a.MaVaiTro == "VT05" && a.TrangThai == "HoatDong"
                 && db.DaiDienDoanhNghieps.Any(d => d.MaSo == a.MaDaiDien && d.MaCongTy == item.MaCongTy)) }).ToListAsync();
 
+    private static string? NormalizeTaxCode(string? value)
+    {
+        var tax = value?.Trim();
+        if (string.IsNullOrEmpty(tax)) return null;
+        if (tax.Length > 30 || !System.Text.RegularExpressions.Regex.IsMatch(tax, @"^\d{10}(-\d{3})?$"))
+            throw new ArgumentException("Mã số thuế doanh nghiệp gồm 10 chữ số (hoặc dạng 10-3 chữ số, VD: 0309898761).");
+        return tax;
+    }
+
     public async Task<DeXuatThucTapTuTim> SubmitAsync(string maSV, GuiHoSoTuTimRequest request)
     {
         var item = new DeXuatThucTapTuTim
@@ -56,6 +65,7 @@ public class ThucTapTuTimService(AppDbContext db)
             MaDot = Required(request.MaDot, 20, "Đợt"),
             MaCongTy = string.IsNullOrWhiteSpace(request.MaCongTy) ? null : request.MaCongTy.Trim(),
             TenCongTy = Required(request.TenCongTy, 200, "Tên công ty"),
+            MaSoThue = NormalizeTaxCode(request.MaSoThue),
             DiaChi = Required(request.DiaChi, 500, "Địa chỉ"),
             ViTri = Required(request.ViTri, 200, "Vị trí"),
             NguoiLienHe = Required(request.NguoiLienHe, 200, "Người liên hệ"),
@@ -118,6 +128,11 @@ public class ThucTapTuTimService(AppDbContext db)
                 company = await db.CongTys.SingleOrDefaultAsync(x => x.MaCongTy == companyId)
                     ?? throw new KeyNotFoundException("Không tìm thấy công ty đã chọn.");
                 if (company.TrangThai != "DaDuyet") throw new InvalidOperationException("Công ty chưa được Khoa công nhận hoặc đang bị khóa.");
+                if (!string.IsNullOrWhiteSpace(company.MaSoThue) && !string.IsNullOrWhiteSpace(item.MaSoThue)
+                    && !string.Equals(company.MaSoThue.Trim(), item.MaSoThue.Trim(), StringComparison.Ordinal))
+                    throw new InvalidOperationException("Mã số thuế trong hồ sơ không khớp với công ty đã chọn. Khoa cần xác minh lại trước khi công nhận.");
+                if (string.IsNullOrWhiteSpace(company.MaSoThue) && !string.IsNullOrWhiteSpace(item.MaSoThue))
+                    company.MaSoThue = item.MaSoThue;
                 var count = await db.PhanBoThucTaps.CountAsync(x => x.MaCongTy == companyId && x.MaDot == item.MaDot && x.TrangThai != "Huy");
                 var capacity = await CompanyRoundCapacity.LimitAsync(db, companyId, item.MaDot, company.SoLuongNhan);
                 if (capacity > 0 && count >= capacity)
@@ -128,14 +143,15 @@ public class ThucTapTuTimService(AppDbContext db)
                 if (await db.CongTys.AnyAsync(x => x.TenCongTy.Trim().ToLower() == item.TenCongTy.ToLower()))
                     throw new InvalidOperationException("Tên công ty đã tồn tại. Khoa hãy chọn đúng công ty có sẵn hoặc kiểm tra lại hồ sơ.");
                 company = new CongTy { MaCongTy = IdGenerator.New("CT"), TenCongTy = item.TenCongTy,
-                    DiaChi = item.DiaChi,
+                    MaSoThue = item.MaSoThue, DiaChi = item.DiaChi,
                     ViTriTuyen = item.ViTri, ThoiGian = $"{item.NgayBatDau:dd/MM/yyyy} - {item.NgayKetThuc:dd/MM/yyyy}",
                     TrangThai = "DaDuyet", MaSVDeXuat = item.MaSV, ChiTiepNhanTuTim = true };
                 db.CongTys.Add(company);
             }
             var placement = new PhanBoThucTap { MaPhanBo = IdGenerator.New("PB"), MaSinhVien = item.MaSV,
                 MaCongTy = company.MaCongTy, MaDot = item.MaDot, NgayPhanBo = DateTime.Today, TrangThai = "ChuaNhanViec",
-                DaDuocKhoaDuyet = true, NgayKhoaDuyet = DateTime.Now, NguoiKhoaDuyet = actor, NguonPhanBo = "TiepNhanBenNgoai" };
+                DaDuocKhoaDuyet = true, NgayKhoaDuyet = DateTime.Now, NguoiKhoaDuyet = actor, NguonPhanBo = "TiepNhanBenNgoai",
+                MaSoThueCongTyXacNhan = item.MaSoThue ?? company.MaSoThue };
             db.PhanBoThucTaps.Add(placement);
             await InternshipManagement.DAL.Common.PhanCongGVHD.TiepTucAsync(db, item.MaSV, item.MaDot);
             item.MaCongTy = company.MaCongTy;

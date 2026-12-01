@@ -174,7 +174,7 @@ export default function EnterpriseHeader({ activeCompany, onSelectCompany }) {
                 const round = danhSachNamHoc.flatMap((year) => year.dots).find((item) => item.maDot === e.target.value)
                 if (round) changeDot(round)
               }}
-              className="bg-transparent text-xs font-bold text-slate-800 focus:outline-none cursor-pointer max-w-[220px] sm:max-w-[340px] truncate pr-1"
+              className="bg-transparent text-xs font-bold text-slate-800 focus:outline-none cursor-pointer max-w-[180px] sm:max-w-[240px] 2xl:max-w-[320px] truncate pr-1"
             >
               {danhSachNamHoc.flatMap((year) => year.dots).map((round) => (
                 <option key={round.maDot} value={round.maDot}>
@@ -186,24 +186,25 @@ export default function EnterpriseHeader({ activeCompany, onSelectCompany }) {
         </div>
 
         {/* Khối giữa: Breadcrumb & Doanh nghiệp */}
-        <div className="flex items-center gap-4">
-          <div className="hidden xl:flex items-center text-slate-500 text-sm">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="hidden 2xl:flex items-center text-slate-500 text-sm shrink-0">
             <span className="material-symbols-outlined text-[18px] text-indigo-700 mr-1.5">corporate_fare</span>
-            <span className="hidden xl:inline font-semibold text-indigo-950">HUIT Portal</span>
-            <span className="hidden sm:inline mx-2 text-slate-300">/</span>
-            <span className="hidden sm:inline text-slate-800 font-medium">Cổng Doanh nghiệp</span>
+            <span className="font-semibold text-indigo-950">HUIT Portal</span>
+            <span className="mx-2 text-slate-300">/</span>
+            <span className="text-slate-800 font-medium">Cổng Doanh nghiệp</span>
           </div>
 
           {isManagerOrAdmin ? (
-            <div className="relative">
+            <div className="relative min-w-0">
               <button
                 type="button"
                 onClick={() => setShowDropdown(!showDropdown)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-900 text-xs font-semibold transition-all"
+                title={activeCompany?.tenCongTy || ''}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-900 text-xs font-semibold transition-all max-w-[220px] xl:max-w-[300px]"
               >
-                <span className="material-symbols-outlined text-[16px] text-indigo-600">domain</span>
-                <span>{activeCompany?.tenCongTy || 'Đang chọn doanh nghiệp...'}</span>
-                <span className="material-symbols-outlined text-[14px]">expand_more</span>
+                <span className="material-symbols-outlined text-[16px] text-indigo-600 shrink-0">domain</span>
+                <span className="truncate">{activeCompany?.tenCongTy || 'Đang chọn doanh nghiệp...'}</span>
+                <span className="material-symbols-outlined text-[14px] shrink-0">expand_more</span>
               </button>
 
               {showDropdown && (
@@ -246,15 +247,18 @@ export default function EnterpriseHeader({ activeCompany, onSelectCompany }) {
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-50/80 border border-indigo-200 text-indigo-900 text-xs font-bold shadow-2xs">
-              <span className="material-symbols-outlined text-[16px] text-indigo-600">domain</span>
-              <span>{activeCompany?.tenCongTy || 'Doanh Nghiệp'}</span>
+            <div
+              title={activeCompany?.tenCongTy || ''}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-50/80 border border-indigo-200 text-indigo-900 text-xs font-bold shadow-2xs max-w-[220px] xl:max-w-[300px] min-w-0"
+            >
+              <span className="material-symbols-outlined text-[16px] text-indigo-600 shrink-0">domain</span>
+              <span className="truncate">{activeCompany?.tenCongTy || 'Doanh Nghiệp'}</span>
             </div>
           )}
         </div>
 
         {/* Khối phải: Menu Người dùng & Đăng xuất */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 shrink-0">
           {isManagerOrAdmin && (
             <Link
               to={authUser?.maVaiTro === 'VT01' ? '/admin' : '/khoa'}

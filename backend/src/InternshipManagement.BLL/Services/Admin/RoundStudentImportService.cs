@@ -59,6 +59,17 @@ public class RoundStudentImportService(AppDbContext db, SinhVienValidator valida
         var keys = request.Rows.Select(x => x.MaSV).ToArray();
         var existing = (await db.SinhViens.AsNoTracking().Where(x => keys.Contains(x.MaSV.ToUpper())).ToListAsync()).ToDictionary(x => x.MaSV, StringComparer.OrdinalIgnoreCase);
         var enrolled = (await db.SinhVienThamGiaDots.AsNoTracking().Where(x => x.MaDot == request.MaDot && x.DangThamGia).Select(x => x.MaSV).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var sameTypeConflicts = request.CheDo != "DoiSoatKhongThamGia" && !string.IsNullOrWhiteSpace(round.MaLoaiThucTap)
+            ? (await db.SinhVienThamGiaDots.AsNoTracking()
+                .Where(x => x.DangThamGia && x.MaDot != request.MaDot && keys.Contains(x.MaSV.ToUpper())
+                    && db.DotThucTaps.Any(d => d.MaSo == x.MaDot && d.MaLoaiThucTap == round.MaLoaiThucTap)
+                    && !db.ChotDotThucTaps.Any(c => c.MaDot == x.MaDot && c.TrangThai == "DaChot")
+                    && !db.KhongHoanTatDots.Any(k => k.MaDot == x.MaDot && k.MaSV == x.MaSV && k.HieuLuc))
+                .Select(x => new { x.MaSV, x.MaDot })
+                .ToListAsync())
+                .GroupBy(x => x.MaSV, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => string.Join(", ", g.Select(x => x.MaDot).Distinct()), StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var placed = request.CheDo == "DoiSoatKhongThamGia" ? (await db.PhanBoThucTaps.Where(x => x.MaDot == request.MaDot && x.TrangThai != "Huy").Select(x => x.MaSinhVien).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase) : [];
         var pending = request.CheDo == "DoiSoatKhongThamGia" ? (await db.DangKyThucTaps.Where(x => x.MaDot == request.MaDot && (x.TrangThai == "ChoDuyet" || x.TrangThai == "DaDuyet")).Select(x => x.MaSV)
             .Union(db.DeXuatThucTapTuTims.Where(x => x.MaDot == request.MaDot && x.TrangThai == "ChoDuyet").Select(x => x.MaSV)).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase) : [];
@@ -76,6 +87,8 @@ public class RoundStudentImportService(AppDbContext db, SinhVienValidator valida
             if (request.CheDo == "DoiSoatKhongThamGia" && !enrolled.Contains(row.MaSV)) warnings.Add("Chưa có trong danh sách do Khoa thêm của đợt; chỉ ghi nguồn để rà soát.");
             if (row.MaSV.Length is < 1 or > 20 || row.Dong is < 1 or > 1_000_000) errors.Add("MSSV hoặc số dòng không hợp lệ.");
             if (duplicate.Contains(row.MaSV)) errors.Add("MSSV bị lặp trong tệp.");
+            if (!enrolled.Contains(row.MaSV) && sameTypeConflicts.TryGetValue(row.MaSV, out var conflictRounds))
+                errors.Add($"Sinh viên đang tham gia đợt khác cùng loại thực tập ({round.MaLoaiThucTap}) chưa chốt: {conflictRounds}. Không thể nhập trùng đợt.");
             existing.TryGetValue(row.MaSV, out var current);
             if (current == null && request.CheDo != "NhapHoSo") errors.Add("MSSV chưa tồn tại; chế độ này không tạo hồ sơ mới.");
             if (current == null)

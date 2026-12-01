@@ -874,9 +874,18 @@ public class AdminService
         return string.IsNullOrEmpty(value) ? null : value;
     }
 
+    private static string? NormalizeTaxCode(string? taxCode)
+    {
+        var value = taxCode?.Trim();
+        if (string.IsNullOrEmpty(value)) return null;
+        if (value.Length > 30 || !System.Text.RegularExpressions.Regex.IsMatch(value, @"^\d{10}(-\d{3})?$"))
+            throw new ArgumentException("Mã số thuế doanh nghiệp gồm 10 chữ số (hoặc dạng 10-3 chữ số, VD: 0309898761).");
+        return value;
+    }
+
     public async Task CreateCompanyAsync(CreateCompanyRequest r)
     {
-        _db.CongTys.Add(new CongTy { MaCongTy=r.MaCongTy, TenCongTy=r.TenCongTy, DiaChi=NormalizeCompanyAddress(r.DiaChi), ViTriTuyen=r.ViTriTuyen ?? "", ThoiGian=r.ThoiGian ?? "", SoLuongNhan=r.SoLuongNhan, YeuCau=r.YeuCau ?? "", TrangThai="ChoDuyet" });
+        _db.CongTys.Add(new CongTy { MaCongTy=r.MaCongTy, TenCongTy=r.TenCongTy, MaSoThue=NormalizeTaxCode(r.MaSoThue), DiaChi=NormalizeCompanyAddress(r.DiaChi), ViTriTuyen=r.ViTriTuyen ?? "", ThoiGian=r.ThoiGian ?? "", SoLuongNhan=r.SoLuongNhan, YeuCau=r.YeuCau ?? "", TrangThai="ChoDuyet" });
         await _db.SaveChangesAsync();
     }
     public async Task UpdateCompanyAsync(string id, CreateCompanyRequest r)
@@ -884,6 +893,7 @@ public class AdminService
         await DAL.Common.CongTyTheoKhoa.ChanSuaCongTyDungChungAsync(_db, id);
         var x = await _db.CongTys.FindAsync(id) ?? throw new KeyNotFoundException("Không tìm thấy doanh nghiệp.");
         if (r.DiaChi != null) x.DiaChi = NormalizeCompanyAddress(r.DiaChi);
+        if (r.MaSoThue != null) x.MaSoThue = NormalizeTaxCode(r.MaSoThue);
         x.TenCongTy=r.TenCongTy; x.ViTriTuyen=r.ViTriTuyen ?? ""; x.ThoiGian=r.ThoiGian ?? ""; x.SoLuongNhan=r.SoLuongNhan; x.YeuCau=r.YeuCau ?? "";
         await _db.SaveChangesAsync();
     }

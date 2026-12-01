@@ -266,7 +266,7 @@ export default function NopTienDoSVPage() {
           <div className="mt-3">
             <div className="text-3xl font-extrabold text-slate-900">
               {submittedCount}
-              <span className="text-lg text-slate-400 font-normal">/{totalSlots} tuần</span>
+              <span className="text-lg text-slate-400 font-normal">/{totalSlots} kỳ</span>
             </div>
             <div className="w-full h-2 rounded-full bg-slate-100 mt-3 overflow-hidden">
               <div
@@ -446,6 +446,14 @@ export default function NopTienDoSVPage() {
                             </p>
                           </div>
 
+                          <DocumentAttachments
+                            key={`${rep.maTienDo}-${rep.ngayNop || ''}-${rep.trangThaiDuyet || ''}`}
+                            kind="Progress"
+                            resourceId={rep.maTienDo}
+                            title="Tệp báo cáo đã đính kèm"
+                            readOnly
+                          />
+
                           {/* Nhận xét của giảng viên nếu có */}
                           {rep.nhanXet && (
                             <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-100 flex items-start gap-2.5">
@@ -506,7 +514,7 @@ export default function NopTienDoSVPage() {
       {/* Modal Nộp Báo Cáo */}
       {modalOpen && selectedSlot && (
         <ModalOverlay onClose={() => setModalOpen(false)}>
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 flex flex-col gap-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 flex flex-col gap-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-blue-700 text-[24px]">post_add</span>
@@ -538,7 +546,7 @@ export default function NopTienDoSVPage() {
                   Nội dung công việc & Kết quả đạt được trong tuần:
                 </label>
                 <textarea
-                  rows={12}
+                  rows={6}
                   value={reportContent}
                   onChange={(e) => setReportContent(e.target.value)}
                   placeholder="Mô tả chi tiết: Nhiệm vụ được giao, công nghệ sử dụng, tiến độ hoàn thành, khó khăn gặp phải..."

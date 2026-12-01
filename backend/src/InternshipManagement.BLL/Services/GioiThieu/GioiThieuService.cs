@@ -83,10 +83,16 @@ public class GioiThieuService : IGioiThieuService
 
         var maCongTy = DAL.Common.IdGenerator.New("CT");
 
+        var maSoThue = string.IsNullOrWhiteSpace(dto.MaSoThue) ? null : dto.MaSoThue.Trim();
+        if (maSoThue != null && (maSoThue.Length > 30 || !System.Text.RegularExpressions.Regex.IsMatch(maSoThue, @"^\d{10}(-\d{3})?$")))
+            throw new ArgumentException("Mã số thuế doanh nghiệp gồm 10 chữ số (hoặc dạng 10-3 chữ số, VD: 0309898761).");
+
         var congTyMoi = new CongTy
         {
             MaCongTy = maCongTy,
             TenCongTy = dto.TenCongTy.Trim(),
+            MaSoThue = maSoThue,
+            DiaChi = string.IsNullOrWhiteSpace(dto.DiaChi) ? null : dto.DiaChi.Trim(),
             ViTriTuyen = dto.ViTriTuyen?.Trim(),
             ThoiGian = dto.ThoiGian?.Trim(),
             SoLuongNhan = dto.SoLuongNhan > 0 ? dto.SoLuongNhan : 1,

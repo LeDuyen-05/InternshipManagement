@@ -65,31 +65,36 @@ public class RecommendationService(AppDbContext db, TimeProvider? clock = null, 
         if (new[] { student.KyNang, student.CongNghe, student.DuAnDaThucHien, student.HoSoNangLuc?.NDHoSo }.All(string.IsNullOrWhiteSpace) || query.Count == 0)
             return Empty("Hãy cập nhật nội dung năng lực để nhận gợi ý.");
         eligibleCompanyCount = eligible.Select(x => x.MaCongTy).Distinct().Count();
-        var trained = scoreByOffer is not null;
+        var scored = scoreByOffer is not null;
+        var embedded = scored && attempt.IsEmbedded;
+        var trained = scored && !embedded;
         var documents = eligible.Select(x => Tokenize(x.ViTriTuyen + " " + x.YeuCau)).ToList();
         var model = new RankingModel();
-        if (!trained) model.Train(documents);
+        if (!scored) model.Train(documents);
         var ranked = eligible.Select((offer, index) =>
             {
-                var score = trained ? scoreByOffer![originalOfferIds[OfferKey(offer)]] : null;
+                var score = scored ? scoreByOffer![originalOfferIds[OfferKey(offer)]] : null;
                 var cosine = score?.TfidfCosine ?? Math.Clamp(model.Score(query, documents[index]), 0, 1);
                 return new { Offer = offer, Document = documents[index], Score = score?.RankingScore ?? cosine, Cosine = cosine };
             })
-            .Where(x => double.IsFinite(x.Score) && (trained || x.Score > 0)).OrderByDescending(x => x.Score).ThenBy(x => x.Offer.MaViTri, StringComparer.Ordinal)
+            .Where(x => double.IsFinite(x.Score) && (scored || x.Score > 0)).OrderByDescending(x => x.Score).ThenBy(x => x.Offer.MaViTri, StringComparer.Ordinal)
             .GroupBy(x => x.Offer.MaCongTy).Select(g => g.First()).OrderByDescending(x => x.Score).ThenBy(x => x.Offer.MaCongTy, StringComparer.Ordinal)
             .Take(k).Select((x, index) => new RecommendationItem(x.Offer.MaCongTy, x.Offer.TenCongTy,
-                Math.Round(x.Cosine, 6), trained ? null : Math.Round(x.Score * 100, 2), index + 1, x.Offer.YeuCau!, round.MaSo,
+                Math.Round(x.Cosine, 6), scored ? null : Math.Round(x.Score * 100, 2), index + 1, x.Offer.YeuCau!, round.MaSo,
                 x.Offer.ViTriTuyen!, x.Offer.SoLuongNhan ?? 0,
-                query.Keys.Intersect(x.Document.Keys).OrderBy(t => t, StringComparer.Ordinal).Take(12).ToList(), x.Offer.MaViTri,
-                trained ? x.Score : null, x.Offer.DaTiepNhan, x.Offer.ConLai, x.Offer.HanDangKy, x.Offer.DiaChi)).ToList();
+                ExtractMatchedSkills(query.Keys, x.Document.Keys, x.Offer.ViTriTuyen + " " + x.Offer.YeuCau), x.Offer.MaViTri,
+                scored ? x.Score : null, x.Offer.DaTiepNhan, x.Offer.ConLai, x.Offer.HanDangKy, x.Offer.DiaChi)).ToList();
         return new(student.MaSV, student.HoTen, student.HoSoNangLuc?.MaHoSo ?? "CHUA_CO_HO_SO", k, ranked, round.MaSo,
             eligibleCompanyCount, ranked.Count == 0 ? "Chưa tìm thấy nội dung hồ sơ khớp với JD đang mở trong đợt. Có thể tìm công ty hoặc liên hệ Khoa hỗ trợ."
+                : embedded ? "Đang dùng LambdaMART nhúng với đặc trưng xấp xỉ để vận hành trên hosting; kết quả thực nghiệm trong báo cáo được đo trên pipeline Python đầy đủ (TF-IDF, LSA, SBERT)."
                 : trained ? "Gợi ý LambdaMART tham khảo, huấn luyện/đánh giá trên nhãn luật; chưa có đánh giá người chấm độc lập."
                 : "Đang dùng TF-IDF/cosine tham khảo" + (attempt.FallbackReason == "Disabled" ? "; dịch vụ mô hình chưa bật." : "; dịch vụ mô hình chưa sẵn sàng hoặc dữ liệu vừa đổi."),
-            trained ? "LightGBM LambdaMART v3 (six_features_wide)" : "TF-IDF + cosine (baseline tham khảo)",
-            trained ? "TrainedModel" : attempt.FallbackReason == "Disabled" ? "BaselineOnly" : "BaselineFallback", trained,
-            trained ? "Điểm xếp hạng, không phải phần trăm hoặc xác suất trúng tuyển." : "Độ tương đồng nội dung, không phải xác suất trúng tuyển.",
-            trained ? attempt.ModelVersion : null, trained ? null : attempt.FallbackReason);
+            embedded ? "LambdaMART nhúng với đặc trưng xấp xỉ"
+                : trained ? "LightGBM LambdaMART v3 (six_features_wide)" : "TF-IDF + cosine (baseline tham khảo)",
+            embedded ? "EmbeddedApproximation" : trained ? "TrainedModel" : attempt.FallbackReason == "Disabled" ? "BaselineOnly" : "BaselineFallback", trained,
+            embedded ? "Điểm xếp hạng từ LambdaMART nhúng (đặc trưng xấp xỉ), không phải xác suất trúng tuyển."
+                : trained ? "Điểm xếp hạng, không phải phần trăm hoặc xác suất trúng tuyển." : "Độ tương đồng nội dung, không phải xác suất trúng tuyển.",
+            scored ? attempt.ModelVersion : null, scored ? null : attempt.FallbackReason);
     }
 
     public async Task<EvaluationResponse> EvaluateAsync(string maSV, int k = 5, string? maDot = null)
@@ -105,6 +110,56 @@ public class RecommendationService(AppDbContext db, TimeProvider? clock = null, 
     private static readonly HashSet<string> StopWords = new(StringComparer.OrdinalIgnoreCase)
         { "và", "của", "với", "cho", "các", "một", "là", "có", "được", "trong", "tại", "the", "and", "of", "for", "with", "to", "in", "a", "an" };
     private static readonly HashSet<string> ShortAllow = new(StringComparer.OrdinalIgnoreCase) { "c", "r" };
+    private static readonly HashSet<string> LoneVietnameseNoise = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "kỹ", "sư", "viên", "thực", "tập", "sinh", "lập", "trình", "phần", "mềm", "hệ", "thống", "ứng", "dụng",
+        "công", "nghệ", "thông", "tin", "dữ", "liệu", "xử", "lý", "phân", "tích", "quản", "kiểm", "thử",
+        "ngôn", "ngữ", "tự", "nhiên", "trí", "tuệ", "nhân", "tạo", "học", "máy", "mạng", "an", "toàn",
+        "tối", "ưu", "phát", "triển", "thiết", "kế", "tích", "hợp", "quy", "điện", "toán", "đám", "mây",
+        "di", "động", "thanh", "giải", "pháp", "kinh", "nghiệm", "yêu", "cầu", "tốt", "cơ", "bản", "chuyên", "ngành",
+        "thuật", "khoa", "sở", "bảo", "mật", "khai", "phá", "kiến", "trúc", "dịch", "vụ", "trực", "quan", "hóa"
+    };
+
+    private static List<string> ExtractMatchedSkills(IEnumerable<string> queryKeys, IEnumerable<string> docKeys, string offerText)
+    {
+        var matched = new HashSet<string>(queryKeys.Intersect(docKeys, StringComparer.Ordinal), StringComparer.Ordinal);
+        if (matched.Count == 0) return [];
+
+        var lower = (offerText ?? "").ToLowerInvariant();
+        var matches = TokenRx.Matches(lower);
+        var phrases = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        for (var i = 0; i < matches.Count; i++)
+        {
+            var token = matches[i].Value;
+            if (!matched.Contains(token)) continue;
+
+            var parts = new List<string> { token };
+            var end = matches[i].Index + matches[i].Length;
+            while (i + 1 < matches.Count)
+            {
+                var next = matches[i + 1];
+                var between = lower[end..next.Index];
+                // Chỉ ghép các âm tiết tiếng Việt đã biết; giữ các công nghệ cạnh nhau thành mục riêng.
+                if (between.Length > 0 && between.All(char.IsWhiteSpace) && matched.Contains(next.Value)
+                    && LoneVietnameseNoise.Contains(parts[^1]) && LoneVietnameseNoise.Contains(next.Value))
+                {
+                    parts.Add(next.Value);
+                    end = next.Index + next.Length;
+                    i++;
+                }
+                else break;
+            }
+
+            if (parts.Count == 1 && LoneVietnameseNoise.Contains(parts[0])) continue;
+            var phrase = string.Join(' ', parts);
+            if (seen.Add(phrase)) phrases.Add(phrase);
+        }
+
+        return phrases.OrderBy(t => t, StringComparer.Ordinal).Take(12).ToList();
+    }
+
     private static Dictionary<string, double> Tokenize(string text) => TokenRx.Matches(text.ToLowerInvariant()).Select(x => x.Value)
         .Where(x => !StopWords.Contains(x) && (x.Length > 1 || ShortAllow.Contains(x)))
         .GroupBy(x => x, StringComparer.Ordinal).ToDictionary(g => g.Key, g => (double)g.Count(), StringComparer.Ordinal);

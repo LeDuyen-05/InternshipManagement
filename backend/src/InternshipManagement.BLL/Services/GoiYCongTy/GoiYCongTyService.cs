@@ -34,7 +34,12 @@ public class GoiYCongTyService(IGoiYCongTyRepository repository, RecommendationS
                 DaTiepNhan = x.DaTiepNhan, ConLai = x.ConLai, HanDangKy = x.HanDangKy,
                 DiaChi = x.DiaChi,
                 TiLeTuongThich = x.TiLeTuongThich, RankingScore = x.RankingScore, NgayGoiY = (clock ?? TimeProvider.System).GetUtcNow().ToOffset(TimeSpan.FromHours(7)).DateTime,
-                KyNangPhuHop = x.TuKhoaTrungKhop.ToList(), DanhGiaDoTuongThich = ranked.DaSuDungModelTrain ? "Thứ hạng tham khảo" : "Tham khảo theo nội dung"
+                KyNangPhuHop = x.TuKhoaTrungKhop.ToList(),
+                DanhGiaDoTuongThich = ranked.ModelStatus == "TrainedModel"
+                    ? "Thứ hạng tham khảo"
+                    : ranked.ModelStatus == "EmbeddedApproximation"
+                        ? "Thứ hạng mô hình nhúng"
+                        : "Tham khảo theo nội dung"
             }).ToList()
         };
     }
